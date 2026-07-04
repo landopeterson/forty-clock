@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Forty</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Forty">
+<meta name="theme-color" content="#16110a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  *,*::before,*::after{box-sizing:border-box;}
+  body{margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);}
+  button{margin:0;font:inherit;}
+  h2,p,ul{margin:0;}
+  ul{padding:0;}
+  :root{
+    --ink:#16110a;
+    --surface:#221a10;
+    --surface-2:#2a2114;
+    --line:#3b2f1c;
+    --cream:#f5edda;
+    --muted:#a3906e;
+    --honey:#eca439;
+    --ember:#f0640c;
+    --red:#e5484d;
+    --state:#eca439;
+  }
+  html,body{background:var(--ink);}
+  body{
+    font-family:-apple-system,"SF Pro Text",system-ui,"Helvetica Neue",Arial,sans-serif;
+    color:var(--cream);
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  #app{
+    max-width:430px;
+    margin:0 auto;
+    padding:20px 18px 48px;
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+  }
+  .label{
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  /* ---------- header / week bar ---------- */
+  header{display:flex;flex-direction:column;gap:10px;}
+  .head-row{display:flex;align-items:baseline;justify-content:space-between;}
+  .brand{
+    font-size:13px;font-weight:800;letter-spacing:.26em;text-transform:uppercase;
+    color:var(--state);
+  }
+  .week-total-row{display:flex;align-items:baseline;justify-content:space-between;}
+  .week-total{
+    font-size:44px;font-weight:800;letter-spacing:-0.02em;line-height:1;
+    font-variant-numeric:tabular-nums;
+  }
+  .week-total .of{font-size:17px;font-weight:600;color:var(--muted);letter-spacing:0;}
+  .remaining{font-size:13px;font-weight:600;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;}
+  .bar{
+    position:relative;height:10px;border-radius:99px;background:var(--surface-2);
+    overflow:hidden;border:1px solid var(--line);
+  }
+  .bar-fill{
+    position:absolute;inset:0 auto 0 0;width:0%;
+    background:var(--state);border-radius:99px;
+    transition:width .4s ease, background .4s ease;
+  }
+  /* ---------- clock ---------- */
+  .clock{
+    display:flex;flex-direction:column;align-items:center;gap:14px;
+    padding:26px 0 8px;
+  }
+  .elapsed{
+    font-size:56px;font-weight:800;letter-spacing:-0.02em;line-height:1;
+    font-variant-numeric:tabular-nums;
+  }
+  .session-meta{font-size:13px;font-weight:500;color:var(--muted);}
+  .punch{
+    width:178px;height:178px;border-radius:50%;
+    border:2px solid var(--state);
+    background:transparent;color:var(--state);
+    font-size:22px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    font-family:inherit;cursor:pointer;
+    transition:background .25s ease,color .25s ease,transform .1s ease;
+    margin-top:6px;
+  }
+  .punch:active{transform:scale(.97);}
+  .punch:focus-visible{outline:3px solid var(--cream);outline-offset:4px;}
+  .punch.running{
+    background:var(--state);color:var(--ink);
+    animation:breathe 2.4s ease-in-out infinite;
+  }
+  @keyframes breathe{
+    0%,100%{box-shadow:0 0 0 0 rgba(236,164,57,.28);}
+    50%{box-shadow:0 0 0 16px rgba(236,164,57,0);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .punch.running{animation:none;}
+    .bar-fill{transition:none;}
+  }
+  .over-banner{
+    background:var(--surface);border:1px solid var(--red);border-radius:14px;
+    padding:14px 16px;font-size:14px;font-weight:600;color:var(--cream);
+    line-height:1.45;
+  }
+  .over-banner strong{color:var(--red);}
+  /* ---------- panels ---------- */
+  .panel{
+    background:var(--surface);border:1px solid var(--line);border-radius:16px;
+    padding:14px 16px;display:flex;flex-direction:column;gap:4px;
+  }
+  .panel-head{display:flex;align-items:baseline;justify-content:space-between;padding-bottom:6px;}
+  .panel-head .total{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--state);}
+  ul{list-style:none;display:flex;flex-direction:column;}
+  .row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:11px 2px;border-top:1px solid var(--line);
+    font-size:15px;font-variant-numeric:tabular-nums;
+  }
+  li:first-child .row{border-top:none;}
+  .row.tappable{cursor:pointer;width:100%;background:none;border-left:none;border-right:none;border-bottom:none;color:inherit;font-family:inherit;text-align:left;}
+  .row.tappable:focus-visible{outline:2px solid var(--honey);outline-offset:2px;border-radius:6px;}
+  .row .times{font-weight:600;}
+  .row .dur{font-weight:700;color:var(--cream);display:flex;align-items:center;gap:8px;}
+  .row .chev{color:var(--muted);font-size:13px;}
+  .row .flag{
+    font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--ink);background:var(--ember);border-radius:5px;padding:2px 6px;
+  }
+  .row.day{color:var(--muted);font-weight:500;}
+  .row.day .dur{color:var(--muted);font-weight:600;}
+  .row.day.today{color:var(--cream);}
+  .row.day.today .dur{color:var(--state);font-weight:800;}
+  .row.live-dot::before{content:"";}
+  .empty{padding:10px 2px;font-size:14px;color:var(--muted);}
+  /* ---------- actions ---------- */
+  .actions{display:flex;gap:10px;}
+  .btn{
+    flex:1;padding:14px 10px;border-radius:12px;border:1px solid var(--line);
+    background:var(--surface);color:var(--cream);
+    font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;
+  }
+  .btn:focus-visible{outline:2px solid var(--honey);outline-offset:2px;}
+  .btn.primary{border-color:var(--honey);color:var(--honey);}
+  .hint{
+    font-size:13px;color:var(--muted);line-height:1.5;
+    background:var(--surface);border:1px dashed var(--line);border-radius:12px;
+    padding:12px 14px;
+  }
+  .hint button{
+    background:none;border:none;color:var(--honey);font-weight:700;font-size:13px;
+    font-family:inherit;cursor:pointer;padding:0;margin-left:6px;
+  }
+  .motto{
+    text-align:center;font-size:12px;font-weight:600;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--muted);padding-top:4px;
+  }
+  .hidden{display:none !important;}
+  /* ---------- edit sheet ---------- */
+  .sheet-backdrop{
+    position:fixed;inset:0;background:rgba(10,7,3,.72);
+    display:flex;align-items:flex-end;justify-content:center;z-index:50;
+  }
+  .sheet{
+    width:100%;max-width:430px;background:var(--surface-2);
+    border-radius:20px 20px 0 0;border:1px solid var(--line);border-bottom:none;
+    padding:20px 18px 34px;display:flex;flex-direction:column;gap:14px;
+  }
+  .sheet h2{font-size:17px;font-weight:800;}
+  .field{display:flex;flex-direction:column;gap:6px;}
+  .field input{
+    background:var(--ink);border:1px solid var(--line);border-radius:10px;
+    color:var(--cream);font-family:inherit;font-size:16px;padding:12px;
+    width:100%;
+    color-scheme:dark;
+  }
+  .field input:focus-visible{outline:2px solid var(--honey);outline-offset:1px;}
+  .field .note{font-size:12px;color:var(--muted);}
+  .sheet-actions{display:flex;gap:10px;padding-top:4px;}
+  .btn.save{background:var(--honey);border-color:var(--honey);color:var(--ink);}
+  .btn.danger{color:var(--red);border-color:var(--red);flex:0 0 auto;padding:14px 16px;}
+</style>
+</head>
+<body>
+
+<main id="app">
+  <header>
+    <div class="head-row">
+      <div class="brand" id="brand">Forty</div>
+      <div class="label" id="weekLabel"></div>
+    </div>
+    <div class="week-total-row">
+      <div class="week-total"><span id="weekTotal">0:00</span><span class="of"> / 40:00</span></div>
+      <div class="remaining" id="remaining"></div>
+    </div>
+    <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+  </header>
+
+  <div class="over-banner hidden" id="overBanner">
+    <strong>You've hit forty.</strong> The week is over — the rest belongs to the music, the business, and your life.
+  </div>
+
+  <section class="clock">
+    <div class="elapsed" id="elapsed">0:00:00</div>
+    <div class="session-meta" id="sessionMeta">Not clocked in</div>
+    <button class="punch" id="punchBtn" type="button">Start</button>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><span class="label">Today</span><span class="total" id="todayTotal">0:00</span></div>
+    <ul id="todayList"></ul>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><span class="label">This week</span></div>
+    <ul id="weekList"></ul>
+  </section>
+
+  <section class="panel hidden" id="prevPanel">
+    <div class="panel-head"><span class="label">Past weeks</span></div>
+    <ul id="prevList"></ul>
+  </section>
+
+  <div class="actions">
+    <button class="btn primary" id="addBtn" type="button">+ Add punch</button>
+    <button class="btn" id="exportBtn" type="button">Export CSV</button>
+  </div>
+
+  <p class="hint" id="a2hs">
+    Make it an app: open this page in <b>Safari</b>, tap <b>Share</b>, then <b>“Add to Home Screen.”</b>
+    Hours are saved on this device — export a CSV backup weekly.
+    <button id="hintDismiss" type="button">Got it</button>
+  </p>
+
+  <p class="motto">Past forty, the week is over.</p>
+</main>
+
+<div class="sheet-backdrop hidden" id="backdrop">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">Edit punch</h2>
+    <div class="field">
+      <span class="label">Clock in</span>
+      <input type="datetime-local" id="inField">
+    </div>
+    <div class="field">
+      <span class="label">Clock out</span>
+      <input type="datetime-local" id="outField">
+      <span class="note">Leave clock-out empty to keep this session running.</span>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn danger hidden" id="deleteBtn" type="button">Delete</button>
+      <button class="btn" id="cancelBtn" type="button">Cancel</button>
+      <button class="btn save" id="saveBtn" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var KEY = 'forty.punches.v1';
+  var HINT_KEY = 'forty.hint.v1';
+  var FORTY = 40 * 3600000;
+
+  var punches = load();
+  var editingId = null;
+
+  function load(){
+    try { return JSON.parse(localStorage.getItem(KEY)) || []; }
+    catch(e){ return []; }
+  }
+  var storageWarned = false;
+  function persist(){
+    punches.sort(function(a,b){ return new Date(a.in) - new Date(b.in); });
+    try {
+      localStorage.setItem(KEY, JSON.stringify(punches));
+    } catch(e){
+      if (!storageWarned){
+        storageWarned = true;
+        alert('Warning: this browser is blocking storage — punches will NOT survive closing the app. Export a CSV before you leave.');
+      }
+    }
+  }
+  (function storageCheck(){
+    try {
+      localStorage.setItem('forty.test', '1');
+      localStorage.removeItem('forty.test');
+    } catch(e){
+      storageWarned = true;
+      alert('Warning: storage is blocked here, so hours will not be saved between visits. Open this app from Safari or the Home Screen icon.');
+    }
+  })();
+  function activePunch(){
+    for (var i=0;i<punches.length;i++) if (!punches[i].out) return punches[i];
+    return null;
+  }
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function weekStart(d){
+    var x = new Date(d);
+    var day = (x.getDay() + 6) % 7; /* Monday = 0 */
+    x.setHours(0,0,0,0);
+    x.setDate(x.getDate() - day);
+    return x;
+  }
+  function sameDay(a,b){
+    return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+  }
+  function durMs(p, now){
+    var end = p.out ? new Date(p.out) : now;
+    return Math.max(0, end - new Date(p.in));
+  }
+  function fmtHM(ms){
+    var mins = Math.floor(ms / 60000);
+    return Math.floor(mins/60) + ':' + pad(mins % 60);
+  }
+  function fmtHMS(ms){
+    var s = Math.floor(ms / 1000);
+    return Math.floor(s/3600) + ':' + pad(Math.floor(s/60) % 60) + ':' + pad(s % 60);
+  }
+  function fmtClock(d){
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12; if (h === 0) h = 12;
+    return h + ':' + pad(m) + ' ' + ap;
+  }
+  function fmtDate(d){
+    var MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return MO[d.getMonth()] + ' ' + d.getDate();
+  }
+  function toInput(d){
+    d = new Date(d);
+    return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+  }
+
+  /* ---------- render ---------- */
+  var el = function(id){ return document.getElementById(id); };
+
+  function render(){
+    var now = new Date();
+    var ws = weekStart(now);
+    var weekPunches = punches.filter(function(p){ return weekStart(new Date(p.in)).getTime() === ws.getTime(); });
+    var weekMs = weekPunches.reduce(function(t,p){ return t + durMs(p, now); }, 0);
+    var act = activePunch();
+
+    /* state color */
+    var state = weekMs >= FORTY ? getCss('--red') : (weekMs >= 34*3600000 ? getCss('--ember') : getCss('--honey'));
+    document.documentElement.style.setProperty('--state', state);
+
+    /* header */
+    var we = new Date(ws); we.setDate(we.getDate()+6);
+    el('weekLabel').textContent = 'Week of ' + fmtDate(ws) + ' – ' + fmtDate(we);
+    el('weekTotal').textContent = fmtHM(weekMs);
+    var left = FORTY - weekMs;
+    el('remaining').textContent = left >= 0 ? fmtHM(left) + ' left' : 'over by ' + fmtHM(-left);
+    el('barFill').style.width = Math.min(100, weekMs / FORTY * 100) + '%';
+    el('overBanner').classList.toggle('hidden', weekMs < FORTY);
+
+    /* clock */
+    if (act){
+      el('elapsed').textContent = fmtHMS(durMs(act, now));
+      el('sessionMeta').textContent = 'Clocked in at ' + fmtClock(new Date(act.in));
+      el('punchBtn').textContent = 'Stop';
+      el('punchBtn').classList.add('running');
+    } else {
+      el('elapsed').textContent = '0:00:00';
+      el('sessionMeta').textContent = 'Not clocked in';
+      el('punchBtn').textContent = 'Start';
+      el('punchBtn').classList.remove('running');
+    }
+
+    /* today list */
+    var todayPunches = weekPunches.filter(function(p){ return sameDay(new Date(p.in), now); });
+    var todayMs = todayPunches.reduce(function(t,p){ return t + durMs(p, now); }, 0);
+    el('todayTotal').textContent = fmtHM(todayMs);
+    var tl = el('todayList');
+    tl.innerHTML = '';
+    if (!todayPunches.length){
+      tl.innerHTML = '<li><div class="empty">No punches yet today. Hit Start, or use “+ Add punch” to log earlier hours.</div></li>';
+    }
+    todayPunches.forEach(function(p){
+      var li = document.createElement('li');
+      var b = document.createElement('button');
+      b.className = 'row tappable';
+      b.type = 'button';
+      var inD = new Date(p.in);
+      var outTxt = p.out ? fmtClock(new Date(p.out)) : 'now';
+      var flag = durMs(p, now) > 12*3600000 ? '<span class="flag">check</span>' : '';
+      b.innerHTML = '<span class="times">' + fmtClock(inD) + ' – ' + outTxt + '</span>' +
+                    '<span class="dur">' + flag + fmtHM(durMs(p, now)) + ' <span class="chev">edit ›</span></span>';
+      b.addEventListener('click', function(){ openSheet(p.id); });
+      li.appendChild(b);
+      tl.appendChild(li);
+    });
+
+    /* week by day */
+    var wl = el('weekList');
+    wl.innerHTML = '';
+    var DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    for (var i=0;i<7;i++){
+      var d = new Date(ws); d.setDate(d.getDate()+i);
+      var dayMs = weekPunches.reduce(function(t,p){
+        return sameDay(new Date(p.in), d) ? t + durMs(p, now) : t;
+      }, 0);
+      if (i >= 5 && dayMs === 0 && !sameDay(d, now)) continue; /* hide empty weekend days */
+      var li2 = document.createElement('li');
+      var isToday = sameDay(d, now);
+      li2.innerHTML = '<div class="row day' + (isToday ? ' today' : '') + '">' +
+        '<span>' + DAYS[i] + (isToday ? ' · today' : '') + '</span>' +
+        '<span class="dur">' + fmtHM(dayMs) + '</span></div>';
+      wl.appendChild(li2);
+    }
+
+    /* past weeks */
+    var byWeek = {};
+    punches.forEach(function(p){
+      var k = weekStart(new Date(p.in)).getTime();
+      if (k === ws.getTime()) return;
+      byWeek[k] = (byWeek[k] || 0) + durMs(p, now);
+    });
+    var keys = Object.keys(byWeek).sort(function(a,b){ return b - a; });
+    el('prevPanel').classList.toggle('hidden', keys.length === 0);
+    var pl = el('prevList');
+    pl.innerHTML = '';
+    keys.slice(0, 8).forEach(function(k){
+      var s = new Date(Number(k)); var e = new Date(Number(k)); e.setDate(e.getDate()+6);
+      var li3 = document.createElement('li');
+      var over = byWeek[k] > FORTY;
+      li3.innerHTML = '<div class="row day"><span>' + fmtDate(s) + ' – ' + fmtDate(e) + '</span>' +
+        '<span class="dur"' + (over ? ' style="color:var(--red)"' : '') + '>' + fmtHM(byWeek[k]) + '</span></div>';
+      pl.appendChild(li3);
+    });
+  }
+
+  function getCss(name){
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  /* ---------- punch ---------- */
+  el('punchBtn').addEventListener('click', function(){
+    var act = activePunch();
+    var now = new Date();
+    if (act){
+      act.out = now.toISOString();
+    } else {
+      punches.push({ id: 'p' + now.getTime() + Math.floor(Math.random()*1000), in: now.toISOString(), out: null });
+    }
+    persist();
+    render();
+  });
+
+  /* ---------- edit sheet ---------- */
+  function openSheet(id){
+    editingId = id;
+    var isNew = id === null;
+    el('sheetTitle').textContent = isNew ? 'Add punch' : 'Edit punch';
+    el('deleteBtn').classList.toggle('hidden', isNew);
+    if (isNew){
+      var now = new Date();
+      var start = new Date(now); start.setHours(8, 0, 0, 0);
+      if (start > now) start = new Date(now - 3600000);
+      el('inField').value = toInput(start);
+      el('outField').value = toInput(now);
+    } else {
+      var p = punches.find(function(x){ return x.id === id; });
+      if (!p) return;
+      el('inField').value = toInput(p.in);
+      el('outField').value = p.out ? toInput(p.out) : '';
+    }
+    el('backdrop').classList.remove('hidden');
+  }
+  function closeSheet(){
+    editingId = null;
+    el('backdrop').classList.add('hidden');
+  }
+  el('addBtn').addEventListener('click', function(){ openSheet(null); });
+  el('cancelBtn').addEventListener('click', closeSheet);
+  el('backdrop').addEventListener('click', function(e){ if (e.target === el('backdrop')) closeSheet(); });
+  el('deleteBtn').addEventListener('click', function(){
+    punches = punches.filter(function(p){ return p.id !== editingId; });
+    persist(); closeSheet(); render();
+  });
+  el('saveBtn').addEventListener('click', function(){
+    var inV = el('inField').value;
+    var outV = el('outField').value;
+    if (!inV){ alert('Clock-in time is required.'); return; }
+    var inD = new Date(inV);
+    var outD = outV ? new Date(outV) : null;
+    if (outD && outD <= inD){ alert('Clock-out must be after clock-in.'); return; }
+    if (!outD){
+      var act = activePunch();
+      if (act && act.id !== editingId){ alert('Another session is already running. Give this punch a clock-out time.'); return; }
+      if (inD > new Date()){ alert('A running session can’t start in the future.'); return; }
+    }
+    if (editingId){
+      var p = punches.find(function(x){ return x.id === editingId; });
+      if (p){ p.in = inD.toISOString(); p.out = outD ? outD.toISOString() : null; }
+    } else {
+      punches.push({ id: 'p' + Date.now() + Math.floor(Math.random()*1000), in: inD.toISOString(), out: outD ? outD.toISOString() : null });
+    }
+    persist(); closeSheet(); render();
+  });
+
+  /* ---------- export ---------- */
+  el('exportBtn').addEventListener('click', function(){
+    var now = new Date();
+    var lines = ['clock_in,clock_out,hours'];
+    punches.forEach(function(p){
+      var inD = new Date(p.in);
+      var outD = p.out ? new Date(p.out) : null;
+      lines.push(toInput(inD) + ',' + (outD ? toInput(outD) : 'running') + ',' + (durMs(p, now)/3600000).toFixed(2));
+    });
+    var csv = lines.join('\n');
+    if (navigator.share){
+      navigator.share({ title: 'Forty — hours export', text: csv }).catch(function(){ copyFallback(csv); });
+    } else {
+      copyFallback(csv);
+    }
+  });
+  function copyFallback(csv){
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(csv).then(function(){ alert('CSV copied to clipboard.'); },
+        function(){ prompt('Copy your CSV:', csv); });
+    } else {
+      prompt('Copy your CSV:', csv);
+    }
+  }
+
+  /* ---------- hint ---------- */
+  if (localStorage.getItem(HINT_KEY)) el('a2hs').classList.add('hidden');
+  el('hintDismiss').addEventListener('click', function(){
+    localStorage.setItem(HINT_KEY, '1');
+    el('a2hs').classList.add('hidden');
+  });
+
+  render();
+  setInterval(render, 1000);
+
+  if ('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  }
+})();
+</script>
+</body>
+</html>
