@@ -140,6 +140,9 @@
   .row.day .dur{color:var(--muted);font-weight:600;}
   .row.day.today{color:var(--cream);}
   .row.day.today .dur{color:var(--state);font-weight:800;}
+  .row.day .caret{color:var(--muted);font-size:12px;margin-right:6px;display:inline-block;width:12px;}
+  .row.sub{padding-left:20px;}
+  .row.sub .times{font-weight:500;font-size:14px;}
   .row.live-dot::before{content:"";}
   .empty{padding:10px 2px;font-size:14px;color:var(--muted);}
   /* ---------- actions ---------- */
@@ -272,6 +275,7 @@
 
   var punches = load();
   var editingId = null;
+  var expanded = {};
 
   function load(){
     try { return JSON.parse(localStorage.getItem(KEY)) || []; }
@@ -339,6 +343,24 @@
     d = new Date(d);
     return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
   }
+  function dayKey(d){
+    return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  }
+  function punchLi(p, now, withDate, sub){
+    var li = document.createElement('li');
+    var b = document.createElement('button');
+    b.className = 'row tappable' + (sub ? ' sub' : '');
+    b.type = 'button';
+    var inD = new Date(p.in);
+    var outTxt = p.out ? fmtClock(new Date(p.out)) : 'now';
+    var flag = durMs(p, now) > 12*3600000 ? '<span class="flag">check</span>' : '';
+    var prefix = withDate ? fmtDate(inD) + ' · ' : '';
+    b.innerHTML = '<span class="times">' + prefix + fmtClock(inD) + ' – ' + outTxt + '</span>' +
+                  '<span class="dur">' + flag + fmtHM(durMs(p, now)) + ' <span class="chev">edit ›</span></span>';
+    b.addEventListener('click', function(){ openSheet(p.id); });
+    li.appendChild(b);
+    return li;
+  }
 
   /* ---------- render ---------- */
   var el = function(id){ return document.getElementById(id); };
@@ -386,18 +408,7 @@
       tl.innerHTML = '<li><div class="empty">No punches yet today. Hit Start, or use “+ Add punch” to log earlier hours.</div></li>';
     }
     todayPunches.forEach(function(p){
-      var li = document.createElement('li');
-      var b = document.createElement('button');
-      b.className = 'row tappable';
-      b.type = 'button';
-      var inD = new Date(p.in);
-      var outTxt = p.out ? fmtClock(new Date(p.out)) : 'now';
-      var flag = durMs(p, now) > 12*3600000 ? '<span class="flag">check</span>' : '';
-      b.innerHTML = '<span class="times">' + fmtClock(inD) + ' – ' + outTxt + '</span>' +
-                    '<span class="dur">' + flag + fmtHM(durMs(p, now)) + ' <span class="chev">edit ›</span></span>';
-      b.addEventListener('click', function(){ openSheet(p.id); });
-      li.appendChild(b);
-      tl.appendChild(li);
+      tl.appendChild(punchLi(p, now, false, false));
     });
 
     /* week by day */
@@ -406,36 +417,63 @@
     var DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
     for (var i=0;i<7;i++){
       var d = new Date(ws); d.setDate(d.getDate()+i);
-      var dayMs = weekPunches.reduce(function(t,p){
-        return sameDay(new Date(p.in), d) ? t + durMs(p, now) : t;
-      }, 0);
+      var dayPunches = weekPunches.filter(function(p){ return sameDay(new Date(p.in), d); });
+      var dayMs = dayPunches.reduce(function(t,p){ return t + durMs(p, now); }, 0);
       if (i >= 5 && dayMs === 0 && !sameDay(d, now)) continue; /* hide empty weekend days */
       var li2 = document.createElement('li');
       var isToday = sameDay(d, now);
-      li2.innerHTML = '<div class="row day' + (isToday ? ' today' : '') + '">' +
-        '<span>' + DAYS[i] + (isToday ? ' · today' : '') + '</span>' +
-        '<span class="dur">' + fmtHM(dayMs) + '</span></div>';
-      wl.appendChild(li2);
+      if (dayPunches.length){
+        var key = 'day:' + dayKey(d);
+        var db = document.createElement('button');
+        db.type = 'button';
+        db.className = 'row tappable day' + (isToday ? ' today' : '');
+        db.innerHTML = '<span><span class="caret">' + (expanded[key] ? '▾' : '▸') + '</span>' +
+          DAYS[i] + (isToday ? ' · today' : '') + '</span>' +
+          '<span class="dur">' + fmtHM(dayMs) + '</span>';
+        db.addEventListener('click', (function(k){ return function(){ expanded[k] = !expanded[k]; render(); }; })(key));
+        li2.appendChild(db);
+        wl.appendChild(li2);
+        if (expanded[key]){
+          dayPunches.forEach(function(p){ wl.appendChild(punchLi(p, now, false, true)); });
+        }
+      } else {
+        li2.innerHTML = '<div class="row day' + (isToday ? ' today' : '') + '">' +
+          '<span><span class="caret"></span>' + DAYS[i] + (isToday ? ' · today' : '') + '</span>' +
+          '<span class="dur">' + fmtHM(dayMs) + '</span></div>';
+        wl.appendChild(li2);
+      }
     }
 
     /* past weeks */
-    var byWeek = {};
+    var weekMap = {};
     punches.forEach(function(p){
       var k = weekStart(new Date(p.in)).getTime();
       if (k === ws.getTime()) return;
-      byWeek[k] = (byWeek[k] || 0) + durMs(p, now);
+      (weekMap[k] = weekMap[k] || []).push(p);
     });
-    var keys = Object.keys(byWeek).sort(function(a,b){ return b - a; });
+    var keys = Object.keys(weekMap).sort(function(a,b){ return b - a; });
     el('prevPanel').classList.toggle('hidden', keys.length === 0);
     var pl = el('prevList');
     pl.innerHTML = '';
     keys.slice(0, 8).forEach(function(k){
+      var wp = weekMap[k];
+      var tot = wp.reduce(function(t,p){ return t + durMs(p, now); }, 0);
       var s = new Date(Number(k)); var e = new Date(Number(k)); e.setDate(e.getDate()+6);
+      var wkey = 'week:' + k;
       var li3 = document.createElement('li');
-      var over = byWeek[k] > FORTY;
-      li3.innerHTML = '<div class="row day"><span>' + fmtDate(s) + ' – ' + fmtDate(e) + '</span>' +
-        '<span class="dur"' + (over ? ' style="color:var(--red)"' : '') + '>' + fmtHM(byWeek[k]) + '</span></div>';
+      var over = tot > FORTY;
+      var wb = document.createElement('button');
+      wb.type = 'button';
+      wb.className = 'row tappable day';
+      wb.innerHTML = '<span><span class="caret">' + (expanded[wkey] ? '▾' : '▸') + '</span>' +
+        fmtDate(s) + ' – ' + fmtDate(e) + '</span>' +
+        '<span class="dur"' + (over ? ' style="color:var(--red)"' : '') + '>' + fmtHM(tot) + '</span>';
+      wb.addEventListener('click', (function(kk){ return function(){ expanded[kk] = !expanded[kk]; render(); }; })(wkey));
+      li3.appendChild(wb);
       pl.appendChild(li3);
+      if (expanded[wkey]){
+        wp.forEach(function(p){ pl.appendChild(punchLi(p, now, true, true)); });
+      }
     });
   }
 
@@ -534,9 +572,9 @@
   }
 
   /* ---------- hint ---------- */
-  if (localStorage.getItem(HINT_KEY)) el('a2hs').classList.add('hidden');
+  try { if (localStorage.getItem(HINT_KEY)) el('a2hs').classList.add('hidden'); } catch(e){}
   el('hintDismiss').addEventListener('click', function(){
-    localStorage.setItem(HINT_KEY, '1');
+    try { localStorage.setItem(HINT_KEY, '1'); } catch(e){}
     el('a2hs').classList.add('hidden');
   });
 
